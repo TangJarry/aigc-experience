@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StyleSnap · 我要取图</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    colors: { brand: { 50:'#eef2ff',100:'#e0e7ff',200:'#c7d2fe',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca' } }
+  }}}
+</script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+<header class="border-b border-slate-200 bg-white/80 backdrop-blur">
+  <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+    <a href="/" class="font-bold text-lg">Style<span class="text-brand-600">Snap</span></a>
+    <a href="/" class="text-sm text-slate-500 hover:text-brand-600">返回生成</a>
+  </div>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-10">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">我要取图</h1>
+      <p class="mt-2 text-sm text-slate-500">输入生成后得到的照片编号，查询并下载你的照片。</p>
+    </div>
+    <div class="rounded-xl border border-brand-100 bg-brand-50 px-4 py-2 text-right">
+      <p class="text-[11px] text-brand-600/80">今日日期</p>
+      <p id="todayDate" class="font-mono text-lg font-bold tracking-wide text-brand-700"></p>
+    </div>
+  </div>
+
+  <!-- 编号提示 -->
+  <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-sm font-semibold text-slate-800">编号规则提示</h2>
+    <p class="mt-2 text-sm text-slate-600 leading-relaxed">
+      照片编号共 <span class="font-semibold">15 位</span>：
+      <span class="font-mono text-brand-700">YYYYMMDD</span>（8位日期）
+      + <span class="font-mono text-brand-700">SSS</span>（3位风格编号）
+      + <span class="font-mono text-brand-700">NNNN</span>（4位今日该风格序号）
+    </p>
+    <p id="codeExample" class="mt-3 text-sm text-slate-500 font-mono break-all"></p>
+  </section>
+
+  <form id="pickupForm" class="mt-6 flex flex-col sm:flex-row gap-3">
+    <input id="codeInput" type="text" inputmode="numeric" autocomplete="off"
+      placeholder="例如 202612080080001"
+      class="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-mono tracking-wide focus:outline-none focus:ring-2 focus:ring-brand-400" />
+    <div class="flex gap-3">
+      <button type="submit"
+        class="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">查询照片</button>
+      <button type="button" id="resetBtn"
+        class="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">重制</button>
+    </div>
+  </form>
+  <p id="errorBox" class="hidden mt-3 text-sm text-red-500"></p>
+
+  <section id="photoCard" class="hidden mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <img id="photoImg" alt="photo" class="w-full max-h-[70vh] object-contain bg-slate-100" />
+    <div class="p-5 space-y-2">
+      <p class="text-xs text-slate-400">照片编号</p>
+      <p id="photoCode" class="font-mono text-lg font-bold tracking-wider break-all"></p>
+      <p id="photoMeta" class="text-sm text-slate-500"></p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a id="downloadLink" download
+          class="inline-flex px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">下载照片</a>
+        <button type="button" id="resetBtn2"
+          class="inline-flex px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">重制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 风格编号一览 -->
+  <section class="mt-10">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-semibold text-slate-800">各风格编号</h2>
+      <span class="text-xs text-slate-400">对应编号中第 9–11 位</span>
+    </div>
+    <div id="styleCodeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function todayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+function formatDisplayDate(key) {
+  return `${key.slice(0,4)}-${key.slice(4,6)}-${key.slice(6,8)}`;
+}
+
+function normalizeCode(raw) {
+  return String(raw || '').replace(/[^0-9A-Za-z]/g, '');
+}
+
+function resetPickup() {
+  $('codeInput').value = '';
+  $('errorBox').classList.add('hidden');
+  $('errorBox').textContent = '';
+  $('photoCard').classList.add('hidden');
+  $('photoImg').removeAttribute('src');
+  history.replaceState(null, '', '/pickup');
+  $('codeInput').focus();
+}
+
+async function loadPhoto(code) {
+  const normalized = normalizeCode(code);
+  $('errorBox').classList.add('hidden');
+  $('photoCard').classList.add('hidden');
+  if (!normalized) {
+    $('errorBox').textContent = '请输入照片编号';
+    $('errorBox').classList.remove('hidden');
+    return;
+  }
+  $('codeInput').value = normalized;
+  try {
+    const res = await fetch('/api/photos/' + encodeURIComponent(normalized));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || '未找到该编号');
+    $('photoCode').textContent = data.code;
+    $('photoMeta').textContent = [
+      data.style_name || '',
+      data.style_code ? `风格 ${data.style_code}` : '',
+      data.seq != null ? `序号 ${String(data.seq).padStart(4,'0')}` : '',
+      data.date_key || '',
+    ].filter(Boolean).join(' · ');
+    $('photoImg').src = data.image_url + '?t=' + Date.now();
+    $('downloadLink').href = data.image_url;
+    $('downloadLink').download = data.code + '.jpg';
+    $('photoCard').classList.remove('hidden');
+  } catch (e) {
+    $('errorBox').textContent = e.message || '查询失败';
+    $('errorBox').classList.remove('hidden');
+  }
+}
+
+async function loadStyleCodes() {
+  const key = todayKey();
+  $('todayDate').textContent = formatDisplayDate(key);
+  $('codeExample').innerHTML =
+    `今日示例：<span class="text-slate-800 font-semibold">${key}</span>` +
+    `<span class="text-brand-600 font-semibold">008</span>` +
+    `<span class="text-slate-800 font-semibold">0001</span>` +
+    `　→　日期 ${formatDisplayDate(key)} + 风格 008（乐高小人）+ 今日第 1 位`;
+
+  try {
+    const res = await fetch('/api/styles?lang=zh');
+    const data = await res.json();
+    const grid = $('styleCodeGrid');
+    grid.innerHTML = '';
+    (data.styles || []).forEach((s) => {
+      const el = document.createElement('div');
+      el.className = 'rounded-xl border border-slate-200 bg-white px-3 py-2.5 flex items-center gap-2';
+      el.innerHTML =
+        `<span class="font-mono text-sm font-bold text-brand-700">${s.code || '---'}</span>` +
+        `<span class="text-lg leading-none">${s.emoji || ''}</span>` +
+        `<span class="text-sm text-slate-700 truncate">${s.name || s.id}</span>`;
+      grid.appendChild(el);
+    });
+  } catch (e) {
+    $('styleCodeGrid').innerHTML = '<p class="text-sm text-slate-400 col-span-full">风格列表加载失败</p>';
+  }
+}
+
+$('pickupForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = normalizeCode($('codeInput').value);
+  if (code) history.replaceState(null, '', '/pickup?code=' + encodeURIComponent(code));
+  loadPhoto(code);
+});
+$('resetBtn').addEventListener('click', resetPickup);
+$('resetBtn2').addEventListener('click', resetPickup);
+
+loadStyleCodes();
+const q = new URLSearchParams(location.search).get('code');
+if (q) loadPhoto(q);
+</script>
+</body>
+</html>
