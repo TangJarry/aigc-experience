@@ -13,7 +13,7 @@ from typing import Any, Iterator, Optional
 
 from . import config
 
-DB_PATH = config.BASE_DIR / "data" / "stylesnap.db"
+DB_PATH = config.BASE_DIR / "data" / "aigc_experience.db"
 
 
 def _connect() -> sqlite3.Connection:

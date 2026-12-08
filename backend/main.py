@@ -1,4 +1,4 @@
-"""StyleSnap —— 照片 + 提示词 → 百种风格
+"""AIGC Experience —— 照片 + 提示词 → 百种风格
 
 FastAPI 服务：
   GET  /api/health
@@ -21,9 +21,9 @@ from . import config, db
 from .providers import ArkSeedreamProvider, MockProvider
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-logger = logging.getLogger("stylesnap")
+logger = logging.getLogger("aigc_experience")
 
-app = FastAPI(title="StyleSnap", version="1.2.0")
+app = FastAPI(title="AIGC Experience", version="1.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 db.init_db()

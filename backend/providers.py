@@ -117,7 +117,7 @@ class MockProvider(BaseProvider):
 
 def _draw_demo_badge(img: Image.Image) -> None:
     draw = ImageDraw.Draw(img)
-    label = "StyleSnap DEMO"
+    label = "AIGC Experience DEMO"
     try:
         font = ImageFont.load_default(size=26)
     except TypeError:  # Pillow < 10.1

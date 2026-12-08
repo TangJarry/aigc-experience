@@ -1,6 +1,6 @@
 <div align="center">
 
-# ✨ StyleSnap
+# ✨ AIGC Experience
 
 **一张照片，百种风格 · One photo, every style**
 
@@ -30,7 +30,7 @@
 ## 快速开始
 
 ```bash
-cd StyleSnap
+cd aigc-experience
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -78,7 +78,7 @@ PORT=8000
 
 数据位置：
 
-- 数据库：`data/stylesnap.db`
+- 数据库：`data/aigc_experience.db`
 - 图片文件：按 **年 / 月 / 风格** 分层存放，例如：
 
 ```text
@@ -125,7 +125,7 @@ output/
 ## 项目结构
 
 ```
-StyleSnap/
+aigc-experience/
 ├── backend/
 │   ├── main.py          # FastAPI 路由、风格编号、取图 API
 │   ├── providers.py     # Ark Seedream + MockProvider
@@ -135,7 +135,7 @@ StyleSnap/
 │   ├── index.html       # 生成页（上传/摄像头/风格/结果）
 │   └── pickup.html      # 取图页（编号查询/重制/风格编号一览）
 ├── styles.yaml          # 23 种风格提示词
-├── data/stylesnap.db    # 本地数据库（运行后生成）
+├── data/aigc_experience.db  # 本地数据库（运行后生成）
 ├── output/              # 生成图片：年/月/风格/编号.jpg
 ├── .env.example
 ├── requirements.txt
@@ -171,8 +171,8 @@ StyleSnap/
 ## 部署
 
 ```bash
-docker build -t stylesnap .
-docker run -p 8000:8000 --env-file .env stylesnap
+docker build -t aigc-experience .
+docker run -p 8000:8000 --env-file .env aigc-experience
 ```
 
 注意：摄像头仅在浏览器安全环境（`localhost` 或 HTTPS）下可用。

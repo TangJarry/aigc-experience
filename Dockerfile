@@ -1,4 +1,4 @@
-# StyleSnap —— 照片 + 提示词 → 百种风格
+# AIGC Experience —— 照片 + 提示词 → 百种风格
 FROM python:3.12-slim
 
 WORKDIR /app

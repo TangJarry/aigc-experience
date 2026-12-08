@@ -1,4 +1,4 @@
-"""StyleSnap 配置 / Configuration."""
+"""AIGC Experience 配置 / Configuration."""
 import os
 from pathlib import Path
 

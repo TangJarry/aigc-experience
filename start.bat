@@ -1,5 +1,5 @@
 @echo off
-REM StyleSnap 一键启动 / One-command start (Windows)
+REM AIGC Experience 一键启动 / One-command start (Windows)
 cd /d %~dp0
 
 where python >nul 2>nul
@@ -17,5 +17,5 @@ if not exist .venv (
 call .venv\Scripts\activate.bat
 python -m pip install -r requirements.txt
 echo.
-echo StyleSnap is starting...  open http://localhost:8000
+echo AIGC Experience is starting...  open http://localhost:8000
 python run.py

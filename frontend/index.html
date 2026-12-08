@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>StyleSnap · 照片 + 提示词 → 百种风格</title>
+<title>AIGC Experience · 照片 + 提示词 → 百种风格</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
   tailwind.config = { theme: { extend: {
@@ -38,7 +38,7 @@
   <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
     <div class="flex items-center gap-2">
       <span class="text-2xl">✨</span>
-      <a class="font-bold text-lg tracking-tight" href="/">Style<span class="gradient-text">Snap</span></a>
+      <a class="font-bold text-lg tracking-tight" href="/">AIGC <span class="gradient-text">Experience</span></a>
       <span class="hidden sm:inline text-xs text-slate-400 ml-2" data-i18n="tagline">照片 + 提示词 → 百种风格</span>
     </div>
     <div class="flex items-center gap-3">
@@ -211,7 +211,7 @@
 <!-- ============ Footer ============ -->
 <footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
   <p data-i18n="footer.disclosure">本工具使用 AI 生成内容。在抖音等平台发布时，请按平台要求标注「含 AI 生成内容」。</p>
-  <p class="mt-2"><span data-i18n="footer.made">由</span> <a href="https://github.com/RazorEdge-wyh/StyleSnap" class="text-brand-600 hover:underline">StyleSnap</a> <span data-i18n="footer.opensource">开源驱动 · 照片 + 提示词 → 百种风格</span></p>
+  <p class="mt-2"><span data-i18n="footer.made">由</span> <a href="https://github.com/TangJarry/aigc-experience" class="text-brand-600 hover:underline">AIGC Experience</a> <span data-i18n="footer.opensource">开源驱动 · 照片 + 提示词 → 百种风格</span></p>
 </footer>
 
 <script>
@@ -303,7 +303,7 @@ let LANG = 'zh';
 const t = (k) => (I18N[LANG] && I18N[LANG][k]) || (I18N.zh[k] || k);
 
 function applyLang() {
-  const saved = localStorage.getItem('stylesnap_lang');
+  const saved = localStorage.getItem('aigc_experience_lang');
   LANG = saved || ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en');
   document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
@@ -312,7 +312,7 @@ function applyLang() {
   document.getElementById('langZh').classList.toggle('text-white', LANG==='zh');
   document.getElementById('langEn').classList.toggle('bg-brand-600', LANG==='en');
   document.getElementById('langEn').classList.toggle('text-white', LANG==='en');
-  document.title = `StyleSnap · ${t('tagline')}`;
+  document.title = `AIGC Experience · ${t('tagline')}`;
   renderCategoryChips(); renderStyles();
   updateModeBadge();
 }
@@ -332,8 +332,8 @@ const $ = (id) => document.getElementById(id);
 /* ============================== Init ============================== */
 (async function init() {
   applyLang();
-  $('langZh').addEventListener('click', () => { localStorage.setItem('stylesnap_lang','zh'); applyLang(); });
-  $('langEn').addEventListener('click', () => { localStorage.setItem('stylesnap_lang','en'); applyLang(); });
+  $('langZh').addEventListener('click', () => { localStorage.setItem('aigc_experience_lang','zh'); applyLang(); });
+  $('langEn').addEventListener('click', () => { localStorage.setItem('aigc_experience_lang','en'); applyLang(); });
 
   // 加载风格库 / load style library
   try {
