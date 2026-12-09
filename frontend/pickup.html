@@ -4,183 +4,199 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>AIGC Experience · 我要取图</title>
-<script src="https://cdn.tailwindcss.com"></script>
 <script>
-  tailwind.config = { theme: { extend: {
-    colors: { brand: { 50:'#eef2ff',100:'#e0e7ff',200:'#c7d2fe',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca' } }
-  }}}
+  try { sessionStorage.setItem('aigc_experience_preloader_seen', '1'); } catch (_) {}
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #05060a; --cobalt: #1a3cff; --cyan: #2af5ff; --ink: #f4f6ff; --muted: #9aa3c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    font-family: "Noto Sans SC", Syne, system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 18% 12%, rgba(26,60,255,.28), transparent 40%),
+      radial-gradient(circle at 85% 0%, rgba(42,245,255,.1), transparent 28%),
+      #05060a;
+  }
+  .display { font-family: Syne, "Noto Sans SC", sans-serif; letter-spacing: -0.03em; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(12px); background: rgba(5,6,10,.55);
+  }
+  header a { color: inherit; text-decoration: none; }
+  .brand span { color: var(--cyan); }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+  .panel {
+    margin-top: 18px; padding: 22px; border-radius: 24px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+  }
+  h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.4rem); }
+  .sub { margin: 8px 0 0; color: var(--muted); }
+  .date-box {
+    text-align: right; padding: 10px 14px; border-radius: 16px;
+    background: rgba(26,60,255,.15); border: 1px solid rgba(42,245,255,.2);
+  }
+  .date-box p { margin: 0; }
+  .date-box .label { font-size: 11px; color: var(--cyan); }
+  .date-box .val { font-family: ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; letter-spacing: .08em; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  input {
+    width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(0,0,0,.35); color: var(--ink); font-size: 1rem; letter-spacing: .06em;
+    font-family: ui-monospace, monospace;
+  }
+  input:focus { outline: 2px solid rgba(42,245,255,.35); border-color: var(--cyan); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 46px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer;
+    font-weight: 700; font-family: inherit; text-decoration: none; color: inherit;
+  }
+  .btn-primary { background: linear-gradient(120deg, var(--cobalt), #4d6bff 55%, var(--cyan)); color: #041018; }
+  .btn-ghost { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); }
+  .hint { color: var(--muted); font-size: .92rem; line-height: 1.6; margin: 0; }
+  .mono { font-family: ui-monospace, monospace; color: var(--cyan); }
+  #result { display: none; }
+  #result.show { display: block; }
+  #resultImg {
+    width: 100%; border-radius: 18px; background: #0b1020; max-height: 70vh; object-fit: contain; display: block;
+  }
+  #error { color: #ff7a90; margin-top: 12px; display: none; }
+  #styleList { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+  .style-item {
+    padding: 12px; border-radius: 14px; background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.08); font-size: 13px;
+  }
+  .style-item .code { color: var(--cyan); font-family: ui-monospace, monospace; font-size: 12px; }
+</style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800">
-<header class="border-b border-slate-200 bg-white/80 backdrop-blur">
-  <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-    <a href="/" class="font-bold text-lg">AIGC <span class="text-brand-600">Experience</span></a>
-    <a href="/" class="text-sm text-slate-500 hover:text-brand-600">返回生成</a>
-  </div>
+<body>
+<header>
+  <a class="brand display" href="/">AIGC <span>Experience</span></a>
+  <a href="/" style="color:var(--muted);font-size:14px;">返回体验</a>
 </header>
 
-<main class="max-w-3xl mx-auto px-4 py-10">
-  <div class="flex flex-wrap items-end justify-between gap-3">
+<main>
+  <div class="row">
     <div>
-      <h1 class="text-2xl font-bold">我要取图</h1>
-      <p class="mt-2 text-sm text-slate-500">输入生成后得到的照片编号，查询并下载你的照片。</p>
+      <h1 class="display">我要取图</h1>
+      <p class="sub">输入生成后得到的照片编号，查询并下载你的照片。</p>
     </div>
-    <div class="rounded-xl border border-brand-100 bg-brand-50 px-4 py-2 text-right">
-      <p class="text-[11px] text-brand-600/80">今日日期</p>
-      <p id="todayDate" class="font-mono text-lg font-bold tracking-wide text-brand-700"></p>
+    <div class="date-box">
+      <p class="label">今日日期</p>
+      <p class="val" id="todayDate"></p>
     </div>
   </div>
 
-  <!-- 编号提示 -->
-  <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <h2 class="text-sm font-semibold text-slate-800">编号规则提示</h2>
-    <p class="mt-2 text-sm text-slate-600 leading-relaxed">
-      照片编号共 <span class="font-semibold">15 位</span>：
-      <span class="font-mono text-brand-700">YYYYMMDD</span>（8位日期）
-      + <span class="font-mono text-brand-700">SSS</span>（3位风格编号）
-      + <span class="font-mono text-brand-700">NNNN</span>（4位今日该风格序号）
+  <section class="panel">
+    <h2 class="display" style="margin:0 0 8px;font-size:1.1rem;">编号规则提示</h2>
+    <p class="hint">
+      照片编号共 <strong>15 位</strong>：
+      <span class="mono">YYYYMMDD</span>（8位日期）
+      + <span class="mono">SSS</span>（3位风格编号）
+      + <span class="mono">NNNN</span>（4位当日序号）。
+      例如今日风格编号可在下方一览中对照。
     </p>
-    <p id="codeExample" class="mt-3 text-sm text-slate-500 font-mono break-all"></p>
   </section>
 
-  <form id="pickupForm" class="mt-6 flex flex-col sm:flex-row gap-3">
-    <input id="codeInput" type="text" inputmode="numeric" autocomplete="off"
-      placeholder="例如 202612080080001"
-      class="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-mono tracking-wide focus:outline-none focus:ring-2 focus:ring-brand-400" />
-    <div class="flex gap-3">
-      <button type="submit"
-        class="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">查询照片</button>
-      <button type="button" id="resetBtn"
-        class="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">重制</button>
+  <section class="panel">
+    <label for="codeInput">照片编号</label>
+    <input id="codeInput" maxlength="20" placeholder="例如 202612080030001" autocomplete="off" />
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="lookupBtn">查询</button>
+      <button type="button" class="btn btn-ghost" id="clearBtn">清空</button>
     </div>
-  </form>
-  <p id="errorBox" class="hidden mt-3 text-sm text-red-500"></p>
+    <p id="error"></p>
+  </section>
 
-  <section id="photoCard" class="hidden mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <img id="photoImg" alt="photo" class="w-full max-h-[70vh] object-contain bg-slate-100" />
-    <div class="p-5 space-y-2">
-      <p class="text-xs text-slate-400">照片编号</p>
-      <p id="photoCode" class="font-mono text-lg font-bold tracking-wider break-all"></p>
-      <p id="photoMeta" class="text-sm text-slate-500"></p>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <a id="downloadLink" download
-          class="inline-flex px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">下载照片</a>
-        <button type="button" id="resetBtn2"
-          class="inline-flex px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">重制</button>
-      </div>
+  <section class="panel" id="result">
+    <img id="resultImg" alt="photo" />
+    <p class="hint" style="margin-top:14px;">编号 <span class="mono" id="resultCode"></span></p>
+    <p class="hint" id="resultMeta"></p>
+    <div class="actions">
+      <a class="btn btn-primary" id="downloadBtn" href="#" download>下载照片</a>
+      <a class="btn btn-ghost" id="remakeBtn" href="/">重新体验</a>
     </div>
   </section>
 
-  <!-- 风格编号一览 -->
-  <section class="mt-10">
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-semibold text-slate-800">各风格编号</h2>
-      <span class="text-xs text-slate-400">对应编号中第 9–11 位</span>
-    </div>
-    <div id="styleCodeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+  <section class="panel">
+    <h2 class="display" style="margin:0;font-size:1.1rem;">今日风格编号一览</h2>
+    <div id="styleList"></div>
   </section>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const today = new Date();
+const y = today.getFullYear();
+const m = String(today.getMonth() + 1).padStart(2, '0');
+const d = String(today.getDate()).padStart(2, '0');
+$('todayDate').textContent = `${y}${m}${d}`;
 
-function todayKey() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
-}
-
-function formatDisplayDate(key) {
-  return `${key.slice(0,4)}-${key.slice(4,6)}-${key.slice(6,8)}`;
-}
-
-function normalizeCode(raw) {
-  return String(raw || '').replace(/[^0-9A-Za-z]/g, '');
-}
-
-function resetPickup() {
-  $('codeInput').value = '';
-  $('errorBox').classList.add('hidden');
-  $('errorBox').textContent = '';
-  $('photoCard').classList.add('hidden');
-  $('photoImg').removeAttribute('src');
-  history.replaceState(null, '', '/pickup');
-  $('codeInput').focus();
-}
-
-async function loadPhoto(code) {
-  const normalized = normalizeCode(code);
-  $('errorBox').classList.add('hidden');
-  $('photoCard').classList.add('hidden');
-  if (!normalized) {
-    $('errorBox').textContent = '请输入照片编号';
-    $('errorBox').classList.remove('hidden');
-    return;
-  }
-  $('codeInput').value = normalized;
+async function loadStyles() {
   try {
-    const res = await fetch('/api/photos/' + encodeURIComponent(normalized));
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || '未找到该编号');
-    $('photoCode').textContent = data.code;
-    $('photoMeta').textContent = [
-      data.style_name || '',
-      data.style_code ? `风格 ${data.style_code}` : '',
-      data.seq != null ? `序号 ${String(data.seq).padStart(4,'0')}` : '',
-      data.date_key || '',
-    ].filter(Boolean).join(' · ');
-    $('photoImg').src = data.image_url + '?t=' + Date.now();
-    $('downloadLink').href = data.image_url;
-    $('downloadLink').download = data.code + '.jpg';
-    $('photoCard').classList.remove('hidden');
-  } catch (e) {
-    $('errorBox').textContent = e.message || '查询失败';
-    $('errorBox').classList.remove('hidden');
-  }
-}
-
-async function loadStyleCodes() {
-  const key = todayKey();
-  $('todayDate').textContent = formatDisplayDate(key);
-  $('codeExample').innerHTML =
-    `今日示例：<span class="text-slate-800 font-semibold">${key}</span>` +
-    `<span class="text-brand-600 font-semibold">008</span>` +
-    `<span class="text-slate-800 font-semibold">0001</span>` +
-    `　→　日期 ${formatDisplayDate(key)} + 风格 008（乐高小人）+ 今日第 1 位`;
-
-  try {
-    const res = await fetch('/api/styles?lang=zh');
-    const data = await res.json();
-    const grid = $('styleCodeGrid');
-    grid.innerHTML = '';
+    const data = await fetch('/api/styles?lang=zh').then((r) => r.json());
+    const list = $('styleList');
+    list.innerHTML = '';
     (data.styles || []).forEach((s) => {
       const el = document.createElement('div');
-      el.className = 'rounded-xl border border-slate-200 bg-white px-3 py-2.5 flex items-center gap-2';
-      el.innerHTML =
-        `<span class="font-mono text-sm font-bold text-brand-700">${s.code || '---'}</span>` +
-        `<span class="text-lg leading-none">${s.emoji || ''}</span>` +
-        `<span class="text-sm text-slate-700 truncate">${s.name || s.id}</span>`;
-      grid.appendChild(el);
+      el.className = 'style-item';
+      el.innerHTML = `<div class="code">${s.code || '—'}</div><div style="margin-top:6px;">${s.emoji || ''} ${s.name}</div>`;
+      list.appendChild(el);
     });
   } catch (e) {
-    $('styleCodeGrid').innerHTML = '<p class="text-sm text-slate-400 col-span-full">风格列表加载失败</p>';
+    console.error(e);
   }
 }
 
-$('pickupForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = normalizeCode($('codeInput').value);
-  if (code) history.replaceState(null, '', '/pickup?code=' + encodeURIComponent(code));
-  loadPhoto(code);
-});
-$('resetBtn').addEventListener('click', resetPickup);
-$('resetBtn2').addEventListener('click', resetPickup);
+async function lookup() {
+  const code = $('codeInput').value.trim();
+  $('error').style.display = 'none';
+  $('result').classList.remove('show');
+  if (!code) {
+    $('error').textContent = '请输入照片编号';
+    $('error').style.display = 'block';
+    return;
+  }
+  try {
+    const res = await fetch('/api/photos/' + encodeURIComponent(code));
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.detail || '未找到该编号');
+    }
+    const data = await res.json();
+    $('resultCode').textContent = data.code || code;
+    $('resultImg').src = `${data.image_url}?t=${Date.now()}`;
+    $('resultMeta').textContent = [data.style_name, data.style_code ? `风格 ${data.style_code}` : '']
+      .filter(Boolean).join(' · ');
+    const dl = $('downloadBtn');
+    dl.href = data.image_url;
+    dl.download = `${data.code || code}.jpg`;
+    $('result').classList.add('show');
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('error').textContent = e.message || '查询失败';
+    $('error').style.display = 'block';
+  }
+}
 
-loadStyleCodes();
-const q = new URLSearchParams(location.search).get('code');
-if (q) loadPhoto(q);
+$('lookupBtn').addEventListener('click', lookup);
+$('clearBtn').addEventListener('click', () => {
+  $('codeInput').value = '';
+  $('error').style.display = 'none';
+  $('result').classList.remove('show');
+});
+$('codeInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') lookup();
+});
+loadStyles();
 </script>
 </body>
 </html>

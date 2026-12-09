@@ -50,12 +50,15 @@ class ArkSeedreamProvider(BaseProvider):
     def _prompt(self, style: dict, subject: str) -> str:
         raw = style["prompt"].format(subject=subject or "this person")
         name = style.get("name_zh") or style.get("name") or style.get("id", "")
-        # 中文编辑指令更稳；控制长度避免信息被稀释
+        # 中文编辑指令更稳：强制整幅画面改造，避免只换脸/只改人像
         text = (
-            f"将照片中的人物改成{name}风格，保持人物身份、面部特征、发型、姿态可识别。"
+            f"将整张照片整体改造成{name}风格，不要只改人像。"
+            f"背景、场景、环境光影、道具与氛围都要同步变为该风格世界；"
+            f"人物身份与面部特征保持可识别，但服装质感、周围环境与画面氛围都要明显变化；"
+            f"避免原图背景原样保留，画面整体风格统一。"
             f"{raw}"
         )
-        return text[:800]
+        return text[:1000]
 
     def _to_data_url(self, image_bytes: bytes) -> str:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")

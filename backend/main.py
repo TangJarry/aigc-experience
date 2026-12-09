@@ -184,6 +184,7 @@ def get_photo(code: str):
 
 # ---------------- 静态资源 / 页面 ----------------
 app.mount("/output", StaticFiles(directory=str(config.OUTPUT_DIR)), name="output")
+app.mount("/assets", StaticFiles(directory=str(config.FRONTEND_DIR / "assets")), name="assets")
 
 
 @app.get("/")

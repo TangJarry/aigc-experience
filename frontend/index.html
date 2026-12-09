@@ -3,725 +3,202 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AIGC Experience · 照片 + 提示词 → 百种风格</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>AIGC Experience · 一张照片，百种风格</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Space+Grotesk:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/css/experience.css" />
 <script>
-  tailwind.config = { theme: { extend: {
-    colors: { brand: { 50:'#eef2ff',100:'#e0e7ff',200:'#c7d2fe',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca',800:'#3730a3' } },
-    fontFamily: { sans: ['-apple-system','BlinkMacSystemFont','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue','Arial','sans-serif'] }
-  }}}
+  try {
+    // sessionStorage: once per browser tab/session, not forever on this device
+    if (sessionStorage.getItem('aigc_experience_preloader_seen') === '1') {
+      document.documentElement.classList.add('skip-preloader');
+    }
+  } catch (_) {}
 </script>
-<style>
-  body { -webkit-font-smoothing: antialiased; }
-  .fade-in { animation: fadeIn .35s ease both; }
-  @keyframes fadeIn { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none;} }
-  .card-hover { transition: transform .18s ease, box-shadow .18s ease; }
-  .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 28px -10px rgba(79,70,229,.45); }
-  .card-selected { outline: 3px solid #6366f1; outline-offset: 2px; }
-  .spinner { border:3px solid rgba(99,102,241,.2); border-top-color:#6366f1; border-radius:50%; width:22px; height:22px; animation: spin .7s linear infinite; }
-  .spinner-lg { border:4px solid rgba(99,102,241,.2); border-top-color:#6366f1; border-radius:50%; width:40px; height:40px; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg);} }
-  @keyframes progressPulse { 0% { width: 8%; } 50% { width: 78%; } 100% { width: 92%; } }
-  .gen-progress-bar { animation: progressPulse 8s ease-in-out infinite; }
-  .gradient-text { background:linear-gradient(90deg,#6366f1,#a855f7,#ec4899); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  ::-webkit-scrollbar { height:6px; width:6px; }
-  ::-webkit-scrollbar-thumb { background:#c7d2fe; border-radius:3px; }
-  #compare img { user-select:none; -webkit-user-drag:none; }
-  #cameraModal[aria-hidden="false"] { display:flex; }
-  body.generating-lock { overflow: hidden; }
-</style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 font-sans">
-
-<!-- ============ Header ============ -->
-<header class="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-slate-200">
-  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <span class="text-2xl">✨</span>
-      <a class="font-bold text-lg tracking-tight" href="/">AIGC <span class="gradient-text">Experience</span></a>
-      <span class="hidden sm:inline text-xs text-slate-400 ml-2" data-i18n="tagline">照片 + 提示词 → 百种风格</span>
-    </div>
-    <div class="flex items-center gap-3">
-      <span id="modeBadge" class="hidden items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium"></span>
-      <div class="flex text-xs font-medium border border-slate-200 rounded-lg overflow-hidden">
-        <button id="langZh" class="px-3 py-1.5 hover:bg-slate-100">中</button>
-        <button id="langEn" class="px-3 py-1.5 hover:bg-slate-100">EN</button>
-      </div>
-    </div>
+<body>
+<!-- Lusion-style preloader -->
+<div id="preloader" aria-hidden="true">
+  <div class="bar"><i></i></div>
+  <div class="count" aria-hidden="true">
+    <div class="digit"><span>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></div>
+    <div class="digit"><span>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></div>
+    <div class="digit"><span>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></div>
   </div>
-</header>
+</div>
 
-<main class="max-w-6xl mx-auto px-4 pb-20">
+<canvas id="webgl"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"></div>
+<div class="cursor-ring" aria-hidden="true"></div>
 
-  <!-- ============ Hero ============ -->
-  <section class="text-center pt-10 pb-8">
-    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-      <span data-i18n="hero.title1">一张照片</span>，<span class="gradient-text" data-i18n="hero.title2">百种风格</span>
-    </h1>
-    <p class="mt-3 text-slate-500 max-w-2xl mx-auto" data-i18n="hero.sub">上传你的照片，选一个风格，AI 自动搭配好提示词，一键生成「平行世界的你」。全程无需写提示词，也可自由编辑。</p>
-    <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
-      <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100" data-i18n="hero.point1">✓ 身份保持 · 更像你</span>
-      <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100" data-i18n="hero.point2">✓ 免写提示词 · 即选即用</span>
-      <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100" data-i18n="hero.point3">✓ 前后对比 · 一键生成</span>
-    </div>
-  </section>
-
-  <!-- ============ Upload ============ -->
-  <section id="uploadSection" class="max-w-3xl mx-auto">
-    <div id="uploadActions">
-      <label id="dropzone"
-        class="relative block border-2 border-dashed border-slate-300 rounded-2xl p-10 sm:p-14 text-center cursor-pointer hover:border-brand-400 hover:bg-brand-50/40 transition"
-        >
-        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
-          class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-        <div class="pointer-events-none">
-          <div class="text-5xl mb-3">🖼️</div>
-          <p class="font-semibold" data-i18n="upload.title">拖拽照片到这里，或点击上传</p>
-          <p class="mt-1 text-sm text-slate-400" data-i18n="upload.hint">支持 JPG / PNG / WebP，建议人物正面照，效果最佳</p>
-        </div>
-      </label>
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <span class="text-xs text-slate-400" data-i18n="upload.or">或</span>
-        <button type="button" id="cameraOpenBtn"
-          class="relative z-20 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition">
-          📷 <span data-i18n="upload.camera">打开摄像头拍照</span>
-        </button>
+<div class="app">
+  <header class="topbar">
+    <a class="brand display" href="/" id="brandHome">AIGC <span>EXPERIENCE</span></a>
+    <div class="topbar-right">
+      <span id="modeBadge" class="chip">演示模式</span>
+      <div class="lang">
+        <button type="button" id="langZh" class="on">中</button>
+        <button type="button" id="langEn">EN</button>
       </div>
     </div>
+  </header>
 
-    <!-- preview + selected style -->
-    <div id="editor" class="hidden mt-6 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="grid sm:grid-cols-[220px_1fr]">
-        <div class="relative bg-slate-100">
-          <img id="preview" class="w-full h-full object-cover min-h-[220px]" alt="preview" />
-          <div class="absolute top-2 right-2 flex gap-1.5">
-            <button id="retakeBtn" type="button" class="bg-black/50 hover:bg-black/70 text-white text-xs px-2.5 py-1 rounded-full" data-i18n="upload.retake">重拍</button>
-            <button id="removeBtn" type="button" class="bg-black/50 hover:bg-black/70 text-white text-xs px-2.5 py-1 rounded-full">✕</button>
+  <div class="stage-viewport">
+    <div class="stage-rail" id="stageRail">
+
+      <section id="stage-home" class="stage stage-center active" data-stage="home">
+        <div class="hero-block">
+          <p class="hero-brand display">AIGC <em>Experience</em></p>
+          <p class="hero-line display js-split" data-i18n="hero.line">一张照片 · 百种风格</p>
+          <p class="stage-sub" data-i18n="hero.sub">上传或拍照，翻开蓝色扑克牌选择风格，进入平行宇宙。</p>
+          <div class="cta-row">
+            <span class="magnetic"><button type="button" class="btn btn-primary" id="startBtn" data-i18n="cta.start">开始体验</button></span>
+            <span class="magnetic"><a class="btn btn-ghost" href="/pickup" data-i18n="cta.pickup">我要取图</a></span>
           </div>
         </div>
-        <div class="p-5 flex flex-col justify-between gap-4">
-          <div>
-            <p class="text-xs font-semibold text-slate-500" data-i18n="editor.selectedStyle">已选风格</p>
-            <div id="selectedStyleCard" class="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <p id="selectedStyleEmpty" class="text-sm text-slate-400" data-i18n="editor.pickStyleHint">请在下方选择一种风格</p>
-              <div id="selectedStyleInfo" class="hidden">
-                <div class="flex items-center gap-2">
-                  <span id="selectedStyleEmoji" class="text-2xl"></span>
-                  <span id="selectedStyleName" class="font-semibold text-slate-800"></span>
+        <div class="scroll-hint" data-i18n="scroll">SCROLL</div>
+      </section>
+
+      <section id="stage-capture" class="stage stage-center" data-stage="capture">
+        <button type="button" class="back-link" data-back="home" data-i18n="nav.back">← 返回</button>
+        <div class="stage-kicker" data-i18n="capture.kicker">Step 01</div>
+        <h2 class="stage-title display js-split" data-i18n="capture.title">准备你的照片</h2>
+        <p class="stage-sub" data-i18n="capture.sub">上传图片，或调用系统摄像头。确认后进入风格选择。</p>
+        <div class="capture-single">
+          <div class="panel">
+            <div id="uploadActions">
+              <div class="dropzone" id="dropzone">
+                <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" />
+                <div>
+                  <h3 style="margin:0" data-i18n="upload.title">拖拽照片到这里</h3>
+                  <p style="margin:8px 0 0;color:var(--muted)" data-i18n="upload.hint">JPG / PNG / WebP · 建议正面人像</p>
                 </div>
-                <p id="selectedStyleDesc" class="mt-1 text-sm text-slate-500"></p>
+              </div>
+              <div class="or-row" data-i18n="upload.or">或者</div>
+              <button type="button" class="btn btn-ghost" id="cameraOpenBtn" style="width:100%" data-i18n="upload.camera">打开摄像头拍照</button>
+            </div>
+            <div id="editor" class="hidden">
+              <div class="preview-wrap">
+                <img id="preview" alt="preview" />
+                <div class="preview-actions">
+                  <button type="button" class="mini-btn" id="retakeBtn" data-i18n="upload.retake">重拍</button>
+                  <button type="button" class="mini-btn" id="removeBtn">✕</button>
+                </div>
               </div>
             </div>
           </div>
-          <div>
-            <button id="generateBtn"
-              class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed">
-              <span data-i18n="editor.generate">生成此风格</span>
-            </button>
+        </div>
+        <div class="capture-footer">
+          <span class="magnetic">
+            <button type="button" class="btn btn-primary" id="toStyleBtn" disabled data-i18n="capture.continue">确认照片，选取风格</button>
+          </span>
+        </div>
+      </section>
+
+      <section id="stage-style" class="stage stage-center stage-style" data-stage="style">
+        <div class="style-head">
+          <button type="button" class="back-link" data-back="capture" data-i18n="nav.reselectPhoto">← 重新选取照片</button>
+          <div class="stage-kicker" data-i18n="styles.kicker">Step 02</div>
+          <h2 class="stage-title display style-title" data-i18n="styles.title">翻开一张风格牌</h2>
+          <p class="stage-sub" data-i18n="styles.sub">扑克牌自动翻开，点「就这个」开始生成。</p>
+          <div class="cats" id="categoryChips"></div>
+          <div class="deck-meta" id="styleCount"></div>
+        </div>
+        <div class="deck-scroll">
+          <div class="deck-grid" id="styleDeck" aria-label="style cards"></div>
+        </div>
+      </section>
+
+      <section id="stage-result" class="stage stage-center" data-stage="result">
+        <div class="stage-kicker" data-i18n="result.kicker">Complete</div>
+        <h2 class="stage-title display js-split" data-i18n="result.title">生成完成</h2>
+        <p class="stage-sub" data-i18n="result.sub">保存照片编号，之后可在取图页查询。</p>
+        <span id="resultMode" class="chip result-mode"></span>
+        <div class="result-grid">
+          <div class="result-image"><img id="resultImage" alt="generated" /></div>
+          <div class="panel result-panel">
+            <p style="margin:0;color:var(--muted);" data-i18n="result.codeHint">你的照片编号</p>
+            <div class="code-box">
+              <div class="label" data-i18n="result.codeLabel">Photo Code</div>
+              <div class="code mono" id="resultCode"></div>
+            </div>
+            <p id="resultMeta" style="margin:14px 0 0;color:var(--muted);font-size:1rem;"></p>
+            <div class="result-actions">
+              <span class="magnetic"><button type="button" class="btn btn-primary" id="copyCodeBtn" data-i18n="result.copy">复制编号</button></span>
+              <a class="btn btn-ghost" id="downloadBtn" href="#" download data-i18n="result.download">下载照片</a>
+            </div>
+            <div class="result-actions">
+              <button type="button" class="btn btn-ghost" id="againBtn" data-i18n="result.again">再生成一次</button>
+              <a class="btn btn-ghost" href="/pickup" data-i18n="cta.pickup">我要取图</a>
+              <button type="button" class="btn btn-ghost" id="homeBtn" data-i18n="result.home">回到首页</button>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- ============ Styles ============ -->
-  <section class="mt-12">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-bold" data-i18n="styles.title">选择风格</h2>
-      <span id="styleCount" class="text-xs text-slate-400"></span>
-    </div>
-    <div id="categoryChips" class="flex flex-wrap gap-2 mb-5"></div>
-    <div id="styleGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
-  </section>
-
-  <!-- ============ Result (code + generated photo) ============ -->
-  <section id="resultSection" class="hidden mt-12">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-bold" data-i18n="result.title">生成成功</h2>
-      <span id="resultMode" class="text-xs text-slate-400"></span>
-    </div>
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <img id="resultImage" alt="generated" class="w-full max-h-[70vh] object-contain bg-slate-100" />
-      <div class="p-6 sm:p-8">
-        <p class="text-sm text-slate-500" data-i18n="result.codeHint">请保存你的照片编号，之后可在取图页输入编号查看</p>
-        <p class="mt-4 text-xs font-semibold text-slate-400 tracking-wide" data-i18n="result.codeLabel">照片编号</p>
-        <p id="resultCode" class="mt-2 text-2xl sm:text-3xl font-mono font-bold tracking-wider text-slate-900 break-all select-all"></p>
-        <p id="resultMeta" class="mt-3 text-sm text-slate-500"></p>
-        <div class="mt-5 flex flex-wrap gap-2">
-          <button type="button" id="copyCodeBtn"
-            class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium" data-i18n="result.copy">复制编号</button>
-          <a id="downloadBtn" href="#" download
-            class="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700" data-i18n="result.download">下载照片</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ Pickup CTA ============ -->
-  <section class="mt-16 mb-4 text-center">
-    <a href="/pickup"
-      class="inline-flex items-center justify-center px-8 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-base font-semibold shadow-sm transition"
-      data-i18n="nav.pickup">我要取图</a>
-    <p class="mt-3 text-sm text-slate-400" data-i18n="nav.pickupHint">已有编号？点击进入取图页查询</p>
-  </section>
-
-</main>
-
-<!-- ============ Generating Overlay ============ -->
-<div id="genOverlay" class="hidden fixed inset-0 z-[60] items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4" aria-hidden="true">
-  <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl px-6 py-8 text-center pointer-events-auto" role="dialog" aria-modal="true" aria-labelledby="genOverlayTitle">
-    <div class="mx-auto spinner-lg"></div>
-    <h3 id="genOverlayTitle" class="mt-5 text-base font-semibold text-slate-800" data-i18n="result.generatingTitle">正在生成中</h3>
-    <p id="genOverlayHint" class="mt-2 text-sm text-slate-500" data-i18n="result.generating">请稍候，约需 10–30 秒，请勿关闭页面…</p>
-    <p id="genOverlayStyle" class="mt-1 text-xs text-brand-600 font-medium"></p>
-    <div class="mt-6 h-2 rounded-full bg-slate-100 overflow-hidden">
-      <div id="genProgressBar" class="h-full rounded-full bg-gradient-to-r from-brand-500 to-pink-500 gen-progress-bar" style="width:8%"></div>
     </div>
   </div>
+
+  <p class="footer-note">
+    <span data-i18n="footer.disclosure">AI 生成内容，发布请按平台要求标注。</span>
+    · <a href="https://github.com/TangJarry/aigc-experience">AIGC Experience</a>
+  </p>
 </div>
 
-<!-- ============ Camera Modal ============ -->
-<div id="cameraModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4" aria-hidden="true">
-  <div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden">
-    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-      <h3 class="font-semibold text-sm" data-i18n="camera.title">摄像头拍照</h3>
-      <button type="button" id="cameraCloseBtn" class="text-slate-500 hover:text-slate-800 text-sm px-2 py-1">✕</button>
+<!-- Space loading -->
+<div id="stage-loading" aria-hidden="true">
+  <div class="space-bg"></div>
+  <div class="astronaut"><img src="/assets/space-astronaut.jpg" alt="" /></div>
+  <span class="sticker" style="left:8%;top:18%;">🍄</span>
+  <span class="sticker" style="left:78%;top:16%;">⚡</span>
+  <span class="sticker" style="left:12%;top:68%;">🍕</span>
+  <span class="sticker" style="left:82%;top:62%;">🍌</span>
+  <span class="sticker" style="left:22%;top:34%;">😄</span>
+  <span class="sticker" style="left:70%;top:38%;">💎</span>
+  <span class="sticker" style="left:48%;top:12%;">👀</span>
+  <span class="spark" style="left:18%;top:28%;">+</span>
+  <span class="spark" style="left:66%;top:22%;">+</span>
+  <span class="spark" style="left:30%;top:72%;">+</span>
+  <span class="spark" style="left:84%;top:48%;">+</span>
+  <div class="load-copy">
+    <div class="load-kicker" data-i18n="load.kicker">IS YOUR BIG IDEA READY TO GO WILD?</div>
+    <h3 class="load-title display" data-i18n="load.title">正在穿越风格宇宙</h3>
+    <p class="load-sub" id="genOverlayHint" data-i18n="load.sub">请稍候，约 10–30 秒</p>
+    <p class="load-sub" id="genOverlayStyle" style="color:var(--cyan);margin-top:6px;"></p>
+    <div class="load-bar"><i id="genProgressBar"></i></div>
+  </div>
+  <div class="load-count display mono" id="loadCount">00</div>
+</div>
+
+<!-- Camera -->
+<div id="cameraModal" aria-hidden="true">
+  <div class="camera-card">
+    <div class="camera-head">
+      <strong data-i18n="camera.title">摄像头</strong>
+      <button type="button" class="mini-btn" id="cameraCloseBtn">✕</button>
     </div>
-    <div class="relative bg-black aspect-[4/3]">
-      <video id="cameraVideo" class="absolute inset-0 w-full h-full object-cover" playsinline autoplay muted></video>
+    <div class="camera-view">
+      <video id="cameraVideo" playsinline autoplay muted></video>
       <canvas id="cameraCanvas" class="hidden"></canvas>
-      <img id="cameraShot" class="hidden absolute inset-0 w-full h-full object-cover" alt="shot" />
-      <p id="cameraStatus" class="absolute inset-0 flex items-center justify-center text-white/80 text-sm px-6 text-center"></p>
+      <img id="cameraShot" class="hidden" alt="shot" />
+      <p id="cameraStatus"></p>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-50">
-      <button type="button" id="cameraSwitchBtn"
-        class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-100" data-i18n="camera.switch">切换摄像头</button>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" id="cameraRetakeBtn"
-          class="hidden px-4 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium hover:bg-slate-100" data-i18n="camera.retake">重拍</button>
-        <button type="button" id="cameraCaptureBtn"
-          class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold" data-i18n="camera.capture">拍照</button>
-        <button type="button" id="cameraUseBtn"
-          class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold" data-i18n="camera.use">使用这张</button>
+    <div class="camera-foot">
+      <button type="button" class="btn btn-ghost" id="cameraSwitchBtn" data-i18n="camera.switch">切换</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost hidden" id="cameraRetakeBtn" data-i18n="camera.retake">重拍</button>
+        <button type="button" class="btn btn-primary" id="cameraCaptureBtn" data-i18n="camera.capture">拍照</button>
+        <button type="button" class="btn btn-primary hidden" id="cameraUseBtn" data-i18n="camera.use">使用这张</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ============ Footer ============ -->
-<footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
-  <p data-i18n="footer.disclosure">本工具使用 AI 生成内容。在抖音等平台发布时，请按平台要求标注「含 AI 生成内容」。</p>
-  <p class="mt-2"><span data-i18n="footer.made">由</span> <a href="https://github.com/TangJarry/aigc-experience" class="text-brand-600 hover:underline">AIGC Experience</a> <span data-i18n="footer.opensource">开源驱动 · 照片 + 提示词 → 百种风格</span></p>
-</footer>
-
-<script>
-/* ============================== i18n ============================== */
-const I18N = {
-  zh: {
-    tagline: '照片 + 提示词 → 百种风格',
-    'hero.title1': '一张照片',
-    'hero.title2': '百种风格',
-    'hero.sub': '上传你的照片，选一个风格，AI 自动搭配好提示词，一键生成「平行世界的你」。全程无需写提示词，也可自由编辑。',
-    'hero.point1': '✓ 身份保持 · 更像你', 'hero.point2': '✓ 免写提示词 · 即选即用', 'hero.point3': '✓ 前后对比 · 一键生成',
-    'upload.title': '拖拽照片到这里，或点击上传',
-    'upload.hint': '支持 JPG / PNG / WebP，建议人物正面照，效果最佳',
-    'upload.or': '或',
-    'upload.camera': '打开摄像头拍照',
-    'upload.retake': '重拍',
-    'camera.title': '摄像头拍照',
-    'camera.switch': '切换摄像头',
-    'camera.capture': '拍照',
-    'camera.retake': '重拍',
-    'camera.use': '使用这张',
-    'camera.starting': '正在打开摄像头…',
-    'camera.denied': '无法访问摄像头，请在浏览器中允许相机权限后重试',
-    'camera.unsupported': '当前浏览器不支持摄像头，请改用文件上传',
-    'editor.selectedStyle': '已选风格',
-    'editor.pickStyleHint': '请在下方选择一种风格',
-    'editor.generate': '生成此风格',
-    'styles.title': '选择风格',
-    'result.title': '生成成功',
-    'result.codeHint': '请保存你的照片编号，之后可在取图页输入编号查看',
-    'result.codeLabel': '照片编号',
-    'result.copy': '复制编号',
-    'result.download': '下载照片',
-    'result.copied': '编号已复制',
-    'result.generatingTitle': '正在生成中',
-    'result.generating': '请稍候，约需 10–30 秒，请勿关闭页面…',
-    'nav.pickup': '我要取图',
-    'nav.pickupHint': '已有编号？点击进入取图页查询',
-    'mode.demo': '演示模式', 'mode.ark': 'Seedream 生成',
-    'mode.demoHint': '未配置 ARK_API_KEY，当前输出为演示效果',
-    'mode.arkHint': '火山方舟 doubao-seedream',
-    'footer.disclosure': '本工具使用 AI 生成内容。在抖音等平台发布时，请按平台要求标注「含 AI 生成内容」。',
-    'footer.made': '由', 'footer.opensource': '开源驱动 · 照片 + 提示词 → 百种风格',
-    'cat.all': '全部',
-  },
-  en: {
-    tagline: 'One photo + a prompt → any style',
-    'hero.title1': 'One photo,',
-    'hero.title2': 'every style',
-    'hero.sub': 'Upload your photo, pick a style, and the AI composes the prompt for you — instantly turning you into the “you of a parallel world”. No prompt writing needed, fully editable.',
-    'hero.point1': '✓ Identity kept · still you', 'hero.point2': '✓ No prompt writing · click & go', 'hero.point3': '✓ Before/after · one-click generate',
-    'upload.title': 'Drag & drop your photo, or click to upload',
-    'upload.hint': 'JPG / PNG / WebP. A front-facing portrait works best.',
-    'upload.or': 'or',
-    'upload.camera': 'Take a photo with camera',
-    'upload.retake': 'Retake',
-    'camera.title': 'Camera',
-    'camera.switch': 'Switch camera',
-    'camera.capture': 'Capture',
-    'camera.retake': 'Retake',
-    'camera.use': 'Use photo',
-    'camera.starting': 'Opening camera…',
-    'camera.denied': 'Camera access denied. Allow camera permission and try again.',
-    'camera.unsupported': 'Camera not supported in this browser. Please upload a file instead.',
-    'editor.selectedStyle': 'Selected style',
-    'editor.pickStyleHint': 'Pick a style below',
-    'editor.generate': 'Generate this style',
-    'styles.title': 'Pick a style',
-    'result.title': 'Done',
-    'result.codeHint': 'Save your photo code. You can look it up later on the pickup page.',
-    'result.codeLabel': 'Photo code',
-    'result.copy': 'Copy code',
-    'result.download': 'Download photo',
-    'result.copied': 'Code copied',
-    'result.generatingTitle': 'Generating',
-    'result.generating': 'Please wait about 10–30 seconds. Do not close this page…',
-    'nav.pickup': 'Get my photo',
-    'nav.pickupHint': 'Already have a code? Open the pickup page',
-    'mode.demo': 'Demo mode', 'mode.ark': 'Seedream',
-    'mode.demoHint': 'No ARK_API_KEY configured, showing demo output',
-    'mode.arkHint': 'Volcengine Ark Seedream',
-    'footer.disclosure': 'This tool generates content with AI. When posting on social platforms, label it as AI-generated as required.',
-    'footer.made': 'Powered by', 'footer.opensource': 'open source · photo + prompt → any style',
-    'cat.all': 'All',
-  }
-};
-
-let LANG = 'zh';
-const t = (k) => (I18N[LANG] && I18N[LANG][k]) || (I18N.zh[k] || k);
-
-function applyLang() {
-  const saved = localStorage.getItem('aigc_experience_lang');
-  LANG = saved || ((navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en');
-  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
-  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  document.getElementById('langZh').classList.toggle('bg-brand-600', LANG==='zh');
-  document.getElementById('langZh').classList.toggle('text-white', LANG==='zh');
-  document.getElementById('langEn').classList.toggle('bg-brand-600', LANG==='en');
-  document.getElementById('langEn').classList.toggle('text-white', LANG==='en');
-  document.title = `AIGC Experience · ${t('tagline')}`;
-  renderCategoryChips(); renderStyles();
-  updateModeBadge();
-}
-
-/* ============================== State ============================== */
-let STYLES = [];
-let CATEGORIES = [];
-let imageFile = null;
-let imageUrl = null;
-let activeCategory = 'all';
-let selectedStyle = null;
-let serverMode = 'demo';
-const DEFAULT_SUBJECT = 'this person';
-
-const $ = (id) => document.getElementById(id);
-
-/* ============================== Init ============================== */
-(async function init() {
-  applyLang();
-  $('langZh').addEventListener('click', () => { localStorage.setItem('aigc_experience_lang','zh'); applyLang(); });
-  $('langEn').addEventListener('click', () => { localStorage.setItem('aigc_experience_lang','en'); applyLang(); });
-
-  // 加载风格库 / load style library
-  try {
-    const res = await fetch('/api/styles?lang=' + (LANG==='zh'?'zh':'en'));
-    const data = await res.json();
-    STYLES = data.styles; CATEGORIES = data.categories;
-  } catch (e) {
-    console.error(e); return;
-  }
-  try {
-    const h = await fetch('/api/health').then(r=>r.json());
-    serverMode = h.mode;
-  } catch(e){}
-  renderCategoryChips(); renderStyles(); updateModeBadge();
-  setupUpload();
-  setupCamera();
-  setupResultActions();
-})();
-
-/* ============================== Mode badge ============================== */
-function updateModeBadge() {
-  const b = $('modeBadge');
-  b.classList.remove('hidden');
-  const live = serverMode === 'ark';
-  b.className = 'items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ' +
-    (live ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200');
-  b.innerHTML = (live ? '🟢 ' : '🟡 ') + t('mode.' + (live ? 'ark' : 'demo')) +
-    (live
-      ? ` · <span class="opacity-70">${t('mode.arkHint')}</span>`
-      : ` · <span class="opacity-70">${t('mode.demoHint')}</span>`);
-}
-
-/* ============================== Upload ============================== */
-function setupUpload() {
-  const dz = $('dropzone'), fi = $('fileInput');
-  // 用铺满区域的原生 file input 承接点击和拖拽，兼容性最好
-  fi.addEventListener('change', () => {
-    if (fi.files[0]) handleFile(fi.files[0]);
-    fi.value = '';
-  });
-  const highlight = (on) => dz.classList.toggle('border-brand-400', on),
-        soft = (on) => dz.classList.toggle('bg-brand-50/50', on);
-  ['dragenter', 'dragover'].forEach((ev) => {
-    dz.addEventListener(ev, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-      highlight(true); soft(true);
-    });
-  });
-  dz.addEventListener('dragleave', (e) => {
-    e.preventDefault();
-    if (!dz.contains(e.relatedTarget)) { highlight(false); soft(false); }
-  });
-  dz.addEventListener('drop', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    highlight(false); soft(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleFile(file);
-  });
-  // 防止拖到页面其他区域时浏览器直接打开图片
-  ['dragover', 'drop'].forEach((ev) => {
-    document.addEventListener(ev, (e) => {
-      if (dz.contains(e.target)) return;
-      e.preventDefault();
-    });
-  });
-  $('removeBtn').addEventListener('click', (e)=>{ e.stopPropagation(); clearImage(); });
-  $('retakeBtn').addEventListener('click', (e)=>{ e.stopPropagation(); openCamera(); });
-  $('cameraOpenBtn').addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation(); openCamera(); });
-}
-
-function handleFile(file) {
-  const name = (file.name || '').toLowerCase();
-  const looksImage = (file.type && file.type.startsWith('image/')) ||
-    /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(name);
-  if (!looksImage) { alert('请上传图片 / Please upload an image'); return; }
-  if (/\.(heic|heif)$/i.test(name) || file.type === 'image/heic' || file.type === 'image/heif') {
-    alert('当前不支持 HEIC，请先转为 JPG/PNG / HEIC not supported, convert to JPG/PNG first');
-    return;
-  }
-  if (file.size > 15*1024*1024) { alert('图片过大 / Image too large (max 15MB)'); return; }
-  imageFile = file;
-  if (imageUrl) URL.revokeObjectURL(imageUrl);
-  imageUrl = URL.createObjectURL(file);
-  $('preview').src = imageUrl;
-  $('uploadActions').classList.add('hidden');
-  $('editor').classList.remove('hidden');
-  updateSelectedStyleUI();
-}
-
-function clearImage() {
-  imageFile = null; if (imageUrl) URL.revokeObjectURL(imageUrl); imageUrl = null;
-  $('editor').classList.add('hidden');
-  $('uploadActions').classList.remove('hidden');
-  $('resultSection').classList.add('hidden');
-}
-
-/* ============================== Camera ============================== */
-let cameraStream = null;
-let cameraFacing = 'user'; // user=前置, environment=后置
-let cameraBlob = null;
-
-function setupCamera() {
-  $('cameraCloseBtn').addEventListener('click', closeCamera);
-  $('cameraModal').addEventListener('click', (e) => {
-    if (e.target === $('cameraModal')) closeCamera();
-  });
-  $('cameraSwitchBtn').addEventListener('click', async () => {
-    cameraFacing = cameraFacing === 'user' ? 'environment' : 'user';
-    await startCameraStream();
-  });
-  $('cameraCaptureBtn').addEventListener('click', captureCameraFrame);
-  $('cameraRetakeBtn').addEventListener('click', () => {
-    cameraBlob = null;
-    $('cameraShot').classList.add('hidden');
-    $('cameraShot').removeAttribute('src');
-    $('cameraVideo').classList.remove('hidden');
-    $('cameraCaptureBtn').classList.remove('hidden');
-    $('cameraRetakeBtn').classList.add('hidden');
-    $('cameraUseBtn').classList.add('hidden');
-  });
-  $('cameraUseBtn').addEventListener('click', () => {
-    if (!cameraBlob) return;
-    const file = new File([cameraBlob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
-    closeCamera();
-    handleFile(file);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('cameraModal').classList.contains('hidden')) closeCamera();
-  });
-}
-
-async function openCamera() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert(t('camera.unsupported'));
-    return;
-  }
-  const modal = $('cameraModal');
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
-  modal.setAttribute('aria-hidden', 'false');
-  cameraBlob = null;
-  $('cameraShot').classList.add('hidden');
-  $('cameraVideo').classList.remove('hidden');
-  $('cameraCaptureBtn').classList.remove('hidden');
-  $('cameraRetakeBtn').classList.add('hidden');
-  $('cameraUseBtn').classList.add('hidden');
-  $('cameraStatus').textContent = t('camera.starting');
-  $('cameraStatus').classList.remove('hidden');
-  try {
-    await startCameraStream();
-    $('cameraStatus').classList.add('hidden');
-  } catch (err) {
-    console.error(err);
-    $('cameraStatus').textContent = t('camera.denied');
-  }
-}
-
-async function startCameraStream() {
-  stopCameraStream();
-  const constraints = {
-    audio: false,
-    video: {
-      facingMode: { ideal: cameraFacing },
-      width: { ideal: 1280 },
-      height: { ideal: 960 },
-    },
-  };
-  cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
-  const video = $('cameraVideo');
-  video.srcObject = cameraStream;
-  await video.play();
-  // 前置镜像，后置不镜像
-  const mirror = cameraFacing === 'user';
-  video.style.transform = mirror ? 'scaleX(-1)' : 'none';
-  $('cameraShot').style.transform = mirror ? 'scaleX(-1)' : 'none';
-}
-
-function stopCameraStream() {
-  if (cameraStream) {
-    cameraStream.getTracks().forEach((tr) => tr.stop());
-    cameraStream = null;
-  }
-  const video = $('cameraVideo');
-  if (video) video.srcObject = null;
-}
-
-function closeCamera() {
-  stopCameraStream();
-  cameraBlob = null;
-  const modal = $('cameraModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
-  modal.setAttribute('aria-hidden', 'true');
-}
-
-function captureCameraFrame() {
-  const video = $('cameraVideo');
-  if (!video.videoWidth) return;
-  const canvas = $('cameraCanvas');
-  const w = video.videoWidth;
-  const h = video.videoHeight;
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  // 前置摄像头预览是镜像的，保存时再镜像一次，使成片与自拍预览一致
-  if (cameraFacing === 'user') {
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(video, 0, 0, w, h);
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    cameraBlob = blob;
-    const url = URL.createObjectURL(blob);
-    const shot = $('cameraShot');
-    // 成片已按预览方向烘焙，展示时不再做 CSS 镜像
-    shot.style.transform = 'none';
-    shot.onload = () => URL.revokeObjectURL(url);
-    shot.src = url;
-    shot.classList.remove('hidden');
-    video.classList.add('hidden');
-    $('cameraCaptureBtn').classList.add('hidden');
-    $('cameraRetakeBtn').classList.remove('hidden');
-    $('cameraUseBtn').classList.remove('hidden');
-  }, 'image/jpeg', 0.92);
-}
-
-/* ============================== Styles ============================== */
-function renderCategoryChips() {
-  const wrap = $('categoryChips');
-  const cats = [{key:'all', name_zh:t('cat.all'), name_en:t('cat.all')}, ...CATEGORIES];
-  wrap.innerHTML = '';
-  cats.forEach(c => {
-    const btn = document.createElement('button');
-    btn.className = 'text-sm px-3.5 py-1.5 rounded-full border transition font-medium ' +
-      (activeCategory===c.key ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300');
-    btn.textContent = LANG==='zh' ? c.name_zh : c.name_en;
-    btn.addEventListener('click', () => { activeCategory = c.key; renderCategoryChips(); renderStyles(); });
-    wrap.appendChild(btn);
-  });
-}
-
-function renderStyles() {
-  const grid = $('styleGrid');
-  grid.innerHTML = '';
-  const list = STYLES.filter(s => activeCategory==='all' || s.category===activeCategory);
-  $('styleCount').textContent = `${list.length}/${STYLES.length}`;
-  list.forEach(s => {
-    const card = document.createElement('button');
-    card.className = 'card-hover text-left bg-white rounded-2xl p-4 border border-slate-200 shadow-sm ' +
-      (selectedStyle && selectedStyle.id===s.id ? 'card-selected' : '');
-    card.innerHTML = `
-      <div class="text-3xl">${s.emoji}</div>
-      <div class="mt-2 font-semibold text-sm">${s.name}</div>
-      <div class="mt-0.5 text-xs text-slate-400 leading-snug">${s.desc}</div>`;
-    card.addEventListener('click', () => selectStyle(s));
-    grid.appendChild(card);
-  });
-}
-
-function selectStyle(s) {
-  selectedStyle = s;
-  renderStyles();
-  updateSelectedStyleUI();
-  if (imageFile) $('editor').scrollIntoView({behavior:'smooth', block:'nearest'});
-}
-
-function updateSelectedStyleUI() {
-  const empty = $('selectedStyleEmpty');
-  const info = $('selectedStyleInfo');
-  if (!selectedStyle) {
-    empty.classList.remove('hidden');
-    info.classList.add('hidden');
-    return;
-  }
-  empty.classList.add('hidden');
-  info.classList.remove('hidden');
-  $('selectedStyleEmoji').textContent = selectedStyle.emoji || '';
-  $('selectedStyleName').textContent = selectedStyle.name || '';
-  $('selectedStyleDesc').textContent = selectedStyle.desc || '';
-}
-
-function currentPrompt() {
-  if (!selectedStyle) return '';
-  return selectedStyle.prompt.replaceAll('{subject}', DEFAULT_SUBJECT);
-}
-
-/* ============================== Result (code + photo) ============================== */
-function setupResultActions() {
-  $('copyCodeBtn').addEventListener('click', async () => {
-    const code = $('resultCode').textContent.trim();
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      alert(t('result.copied'));
-    } catch (e) {
-      prompt(t('result.copy'), code);
-    }
-  });
-}
-
-function showResult(data) {
-  const code = data.code || '';
-  const imageUrl = data.image_url || '';
-  $('resultCode').textContent = code;
-  $('resultImage').src = imageUrl ? `${imageUrl}?t=${Date.now()}` : '';
-  const styleName = data.style_name || (selectedStyle && selectedStyle.name) || data.style_id || '';
-  const seq = data.seq != null ? String(data.seq).padStart(4, '0') : '';
-  const styleCode = data.style_code || '';
-  $('resultMeta').textContent = [
-    styleName ? `${styleName}` : '',
-    styleCode ? `风格编号 ${styleCode}` : '',
-    seq ? `今日序号 ${seq}` : '',
-  ].filter(Boolean).join(' · ');
-  const dl = $('downloadBtn');
-  dl.href = imageUrl || '#';
-  dl.download = code ? `${code}.jpg` : 'result.jpg';
-  $('resultMode').textContent = (serverMode === 'ark' ? t('mode.ark') : t('mode.demo'));
-  $('resultSection').classList.remove('hidden');
-  $('resultSection').scrollIntoView({behavior:'smooth'});
-}
-
-/* ============================== Generate ============================== */
-function buildForm(style) {
-  const fd = new FormData();
-  fd.append('image', imageFile);
-  fd.append('style_id', style.id);
-  fd.append('subject', DEFAULT_SUBJECT);
-  fd.append('prompt', style.prompt.replaceAll('{subject}', DEFAULT_SUBJECT));
-  return fd;
-}
-
-function showGeneratingOverlay(style) {
-  const overlay = $('genOverlay');
-  const bar = $('genProgressBar');
-  $('genOverlayStyle').textContent = style ? `${style.emoji || ''} ${style.name || ''}`.trim() : '';
-  bar.classList.remove('gen-progress-bar');
-  bar.style.width = '8%';
-  // 重新触发进度动画
-  void bar.offsetWidth;
-  bar.classList.add('gen-progress-bar');
-  overlay.classList.remove('hidden');
-  overlay.classList.add('flex');
-  overlay.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('generating-lock');
-  $('generateBtn').disabled = true;
-}
-
-function hideGeneratingOverlay() {
-  const overlay = $('genOverlay');
-  const bar = $('genProgressBar');
-  bar.classList.remove('gen-progress-bar');
-  bar.style.width = '100%';
-  overlay.classList.add('hidden');
-  overlay.classList.remove('flex');
-  overlay.setAttribute('aria-hidden', 'true');
-  document.body.classList.remove('generating-lock');
-  $('generateBtn').disabled = false;
-}
-
-async function genOne(style) {
-  showGeneratingOverlay(style);
-  try {
-    const res = await fetch('/api/transform', { method:'POST', body: buildForm(style) });
-    if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.detail || res.statusText); }
-    const data = await res.json();
-    showResult(data);
-    return data;
-  } finally {
-    hideGeneratingOverlay();
-  }
-}
-
-$('generateBtn') && ($('generateBtn').addEventListener('click', async () => {
-  if (!imageFile) { alert(t('upload.title')); return; }
-  if (!selectedStyle) { alert(t('styles.title')); return; }
-  try { await genOne(selectedStyle); }
-  catch(e){ alert('生成失败 / Generation failed: ' + e.message); }
-}));
-
-// 生成遮罩拦截底层点击；卡片本身不关闭
-$('genOverlay') && $('genOverlay').addEventListener('click', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="/assets/js/experience.js"></script>
 </body>
 </html>
