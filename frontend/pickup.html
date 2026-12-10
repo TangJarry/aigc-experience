@@ -10,6 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/css/waves.css?v=20261210g" />
+<script defer src="/assets/js/pointer-wave.js?v=20261210h"></script>
 <style>
   :root {
     --bg: #05060a; --cobalt: #1a3cff; --cyan: #2af5ff; --ink: #f4f6ff; --muted: #9aa3c7;
@@ -24,6 +26,7 @@
       #05060a;
   }
   .display { font-family: Syne, "Noto Sans SC", sans-serif; letter-spacing: -0.03em; }
+  header, main { position: relative; z-index: 1; }
   header {
     display: flex; justify-content: space-between; align-items: center;
     padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.08);
@@ -78,6 +81,7 @@
 </style>
 </head>
 <body>
+<canvas id="pointerWave" class="pointer-wave" aria-hidden="true"></canvas>
 <header>
   <a class="brand display" href="/">AIGC <span>Experience</span></a>
   <a href="/" style="color:var(--muted);font-size:14px;">返回体验</a>

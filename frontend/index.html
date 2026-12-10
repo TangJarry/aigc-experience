@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Space+Grotesk:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/assets/css/experience.css" />
+<link rel="stylesheet" href="/assets/css/experience.css?v=20261210i" />
+<link rel="stylesheet" href="/assets/css/waves.css?v=20261210g" />
 <script>
   try {
     // sessionStorage: once per browser tab/session, not forever on this device
@@ -29,6 +30,7 @@
 </div>
 
 <canvas id="webgl"></canvas>
+<canvas id="pointerWave" class="pointer-wave" aria-hidden="true"></canvas>
 <div class="vignette" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <div class="cursor" aria-hidden="true"></div>
@@ -49,9 +51,10 @@
   <div class="stage-viewport">
     <div class="stage-rail" id="stageRail">
 
-      <section id="stage-home" class="stage stage-center active" data-stage="home">
+      <section id="stage-home" class="stage stage-center active" data-stage="home" tabindex="-1">
+        <canvas id="particleWave" class="particle-wave" aria-hidden="true"></canvas>
         <div class="hero-block">
-          <p class="hero-brand display">AIGC <em>Experience</em></p>
+          <p class="hero-brand display"><span class="hero-brand-word">AIGC</span> <em class="hero-brand-word">Experience</em></p>
           <p class="hero-line display js-split" data-i18n="hero.line">一张照片 · 百种风格</p>
           <p class="stage-sub" data-i18n="hero.sub">上传或拍照，翻开蓝色扑克牌选择风格，进入平行宇宙。</p>
           <div class="cta-row">
@@ -59,10 +62,9 @@
             <span class="magnetic"><a class="btn btn-ghost" href="/pickup" data-i18n="cta.pickup">我要取图</a></span>
           </div>
         </div>
-        <div class="scroll-hint" data-i18n="scroll">SCROLL</div>
       </section>
 
-      <section id="stage-capture" class="stage stage-center" data-stage="capture">
+      <section id="stage-capture" class="stage stage-center" data-stage="capture" tabindex="-1" inert>
         <button type="button" class="back-link" data-back="home" data-i18n="nav.back">← 返回</button>
         <div class="stage-kicker" data-i18n="capture.kicker">Step 01</div>
         <h2 class="stage-title display js-split" data-i18n="capture.title">准备你的照片</h2>
@@ -98,7 +100,7 @@
         </div>
       </section>
 
-      <section id="stage-style" class="stage stage-center stage-style" data-stage="style">
+      <section id="stage-style" class="stage stage-center stage-style" data-stage="style" tabindex="-1" inert>
         <div class="style-head">
           <button type="button" class="back-link" data-back="capture" data-i18n="nav.reselectPhoto">← 重新选取照片</button>
           <div class="stage-kicker" data-i18n="styles.kicker">Step 02</div>
@@ -112,7 +114,7 @@
         </div>
       </section>
 
-      <section id="stage-result" class="stage stage-center" data-stage="result">
+      <section id="stage-result" class="stage stage-center" data-stage="result" tabindex="-1" inert>
         <div class="stage-kicker" data-i18n="result.kicker">Complete</div>
         <h2 class="stage-title display js-split" data-i18n="result.title">生成完成</h2>
         <p class="stage-sub" data-i18n="result.sub">保存照片编号，之后可在取图页查询。</p>
@@ -152,17 +154,23 @@
 <div id="stage-loading" aria-hidden="true">
   <div class="space-bg"></div>
   <div class="astronaut"><img src="/assets/space-astronaut.jpg" alt="" /></div>
-  <span class="sticker" style="left:8%;top:18%;">🍄</span>
-  <span class="sticker" style="left:78%;top:16%;">⚡</span>
-  <span class="sticker" style="left:12%;top:68%;">🍕</span>
-  <span class="sticker" style="left:82%;top:62%;">🍌</span>
-  <span class="sticker" style="left:22%;top:34%;">😄</span>
-  <span class="sticker" style="left:70%;top:38%;">💎</span>
-  <span class="sticker" style="left:48%;top:12%;">👀</span>
-  <span class="spark" style="left:18%;top:28%;">+</span>
-  <span class="spark" style="left:66%;top:22%;">+</span>
-  <span class="spark" style="left:30%;top:72%;">+</span>
-  <span class="spark" style="left:84%;top:48%;">+</span>
+  <button type="button" class="sticker" style="left:8%;top:18%;" aria-label="互动">🍄</button>
+  <button type="button" class="sticker" style="left:78%;top:16%;" aria-label="互动">⚡</button>
+  <button type="button" class="sticker" style="left:12%;top:68%;" aria-label="互动">🍕</button>
+  <button type="button" class="sticker" style="left:82%;top:62%;" aria-label="互动">🍌</button>
+  <button type="button" class="sticker" style="left:22%;top:34%;" aria-label="互动">😄</button>
+  <button type="button" class="sticker" style="left:70%;top:38%;" aria-label="互动">💎</button>
+  <button type="button" class="sticker" style="left:48%;top:12%;" aria-label="互动">👀</button>
+  <button type="button" class="sticker" style="left:4%;top:48%;" aria-label="互动">🚀</button>
+  <button type="button" class="sticker" style="left:90%;top:44%;" aria-label="互动">🛸</button>
+  <button type="button" class="sticker" style="left:36%;top:78%;" aria-label="互动">🌙</button>
+  <button type="button" class="sticker" style="left:58%;top:8%;" aria-label="互动">🪐</button>
+  <button type="button" class="sticker" style="left:16%;top:8%;" aria-label="互动">👾</button>
+  <button type="button" class="spark" style="left:18%;top:28%;" aria-label="互动">+</button>
+  <button type="button" class="spark" style="left:66%;top:22%;" aria-label="互动">+</button>
+  <button type="button" class="spark" style="left:30%;top:72%;" aria-label="互动">✨</button>
+  <button type="button" class="spark" style="left:84%;top:48%;" aria-label="互动">+</button>
+  <button type="button" class="spark" style="left:50%;top:58%;" aria-label="互动">✦</button>
   <div class="load-copy">
     <div class="load-kicker" data-i18n="load.kicker">IS YOUR BIG IDEA READY TO GO WILD?</div>
     <h3 class="load-title display" data-i18n="load.title">正在穿越风格宇宙</h3>
@@ -199,6 +207,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="/assets/js/experience.js"></script>
+<script src="/assets/js/lusion-wave.js?v=20261210j"></script>
+<script src="/assets/js/pointer-wave.js?v=20261210h"></script>
+<script src="/assets/js/experience.js?v=20261210h"></script>
 </body>
 </html>

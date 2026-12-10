@@ -189,7 +189,10 @@ app.mount("/assets", StaticFiles(directory=str(config.FRONTEND_DIR / "assets")),
 
 @app.get("/")
 def index():
-    return FileResponse(config.FRONTEND_DIR / "index.html")
+    return FileResponse(
+        config.FRONTEND_DIR / "index.html",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/pickup")

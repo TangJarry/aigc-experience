@@ -254,6 +254,45 @@
     });
   }
 
+  function setupHeroBrandFlip() {
+    const letters = qsa('#stage-home .hero-brand-word').flatMap((word) => {
+      const spans = Array.from(word.textContent, (letter) => {
+        const span = document.createElement('span');
+        span.className = 'hero-brand-letter';
+        span.textContent = letter;
+        return span;
+      });
+      word.replaceChildren(...spans);
+      return spans;
+    });
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let lastIndex = -1;
+    window.setInterval(() => {
+      if (currentStage !== 'home' || transitioning || document.hidden || reducedMotion.matches) return;
+
+      const choices = letters.length - Number(lastIndex >= 0);
+      let index = Math.floor(Math.random() * choices);
+      if (lastIndex >= 0 && index >= lastIndex) index += 1;
+      lastIndex = index;
+      letters[index].animate([
+        {
+          transform: 'perspective(2.5em) translateY(0) rotateX(0deg)',
+          opacity: 1,
+          easing: 'cubic-bezier(.55, 0, .85, .6)',
+        },
+        { offset: .46, transform: 'perspective(2.5em) translateY(-.38em) rotateX(55deg)', opacity: 0 },
+        {
+          offset: .46,
+          transform: 'perspective(2.5em) translateY(.38em) rotateX(-55deg)',
+          opacity: 0,
+          easing: 'cubic-bezier(.18, .65, .35, 1)',
+        },
+        { transform: 'perspective(2.5em) translateY(0) rotateX(0deg)', opacity: 1 },
+      ], { duration: 460 });
+    }, 2200);
+  }
+
   /* ---------- Cursor ---------- */
   function setupCursor() {
     if (matchMedia('(pointer: coarse)').matches) {
@@ -301,7 +340,12 @@
   function setupWebGL() {
     const canvas = $('webgl');
     if (!window.THREE || !canvas) return null;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    } catch (_) {
+      return null;
+    }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
     const scene = new THREE.Scene();
@@ -378,25 +422,21 @@
   }
 
   /* ---------- Stages ---------- */
-  function stageHeight() {
-    return Math.max(Math.round(innerHeight), 640);
-  }
-
   function updateStageFlags() {
+    document.body.classList.toggle('on-home-stage', currentStage === 'home');
     document.body.classList.toggle('on-style-stage', currentStage === 'style');
     document.body.classList.toggle('on-result-stage', currentStage === 'result');
+    $('brandHome').inert = currentStage === 'capture';
     const styleEl = $('stage-style');
     if (currentStage !== 'style' && styleEl) styleEl.scrollTop = 0;
   }
 
   function syncRail(animate = true) {
     const rail = $('stageRail');
-    // Style/result use equal viewport steps so long style content scrolls inside its own stage
-    const idx = STAGE_ORDER.indexOf(currentStage);
-    const y = -idx * stageHeight();
+    const y = -$(`stage-${currentStage}`).offsetTop;
+    gsap.killTweensOf(rail);
     updateStageFlags();
     if (!animate) {
-      gsap.killTweensOf(rail);
       transitioning = false;
       document.body.classList.remove('is-transitioning');
       gsap.set(rail, { y });
@@ -416,18 +456,26 @@
     }
   }
 
-  function goTo(stage, { animate = true } = {}) {
-    if (!STAGE_ORDER.includes(stage) || (animate && transitioning)) return;
+  function goTo(stage, { animate = true, fromBackButton = false } = {}) {
+    if (!STAGE_ORDER.includes(stage) || (animate && transitioning && !fromBackButton)) return;
+    if (currentStage === 'capture' && stage === 'home' && !fromBackButton) return;
     // Result is only reachable after a successful generation
     if (stage === 'result' && !window.__hasGeneratedResult) return;
     if (stage === currentStage) {
       if (stage === 'style') playCardEntrance();
       return;
     }
-    const fromIdx = STAGE_ORDER.indexOf(currentStage);
+    const moveFocus = $(`stage-${currentStage}`).contains(document.activeElement);
     const toIdx = STAGE_ORDER.indexOf(stage);
     currentStage = stage;
-    qsa('.stage').forEach((el) => el.classList.toggle('active', el.dataset.stage === stage));
+    qsa('.stage').forEach((el) => {
+      const active = el.dataset.stage === stage;
+      el.inert = !active;
+      el.classList.toggle('active', active);
+    });
+    const nextStage = $(`stage-${stage}`);
+    nextStage.scrollTop = 0;
+    if (moveFocus) nextStage.focus({ preventScroll: true });
     syncRail(animate);
     if (window.__webgl) window.__webgl.setStageIndex(toIdx);
     qsa(`.stage[data-stage="${stage}"] .js-split`).forEach((el) => {
@@ -436,10 +484,6 @@
     });
     if (stage === 'style') {
       setTimeout(() => renderStyles(true), animate ? 420 : 0);
-    }
-    if (fromIdx !== toIdx) {
-      const styleEl = $('stage-style');
-      if (styleEl) styleEl.scrollTop = 0;
     }
   }
 
@@ -451,16 +495,9 @@
       if (transitioning || Date.now() < cool) return;
       if ($('stage-loading')?.classList.contains('active')) return;
       if ($('cameraModal')?.classList.contains('open')) return;
-      if (e.deltaY > 40) {
-        if (currentStage === 'home') { cool = Date.now() + 1200; goTo('capture'); }
-        else if (currentStage === 'capture' && imageFile) { cool = Date.now() + 1200; goTo('style'); }
-        // never wheel into result
-      } else if (e.deltaY < -40) {
-        if (currentStage === 'capture') {
-          cool = Date.now() + 1200;
-          goTo('home');
-        }
-      }
+      if (e.deltaY <= 40) return;
+      if (currentStage === 'home') { cool = Date.now() + 1200; goTo('capture'); }
+      else if (currentStage === 'capture' && imageFile) { cool = Date.now() + 1200; goTo('style'); }
     }, { passive: true });
   }
 
@@ -558,6 +595,7 @@
     }
     const modal = $('cameraModal');
     modal.classList.add('open');
+    modal.append($('pointerWave'));
     cameraBlob = null;
     $('cameraShot').classList.add('hidden');
     $('cameraVideo').classList.remove('hidden');
@@ -601,6 +639,7 @@
     stopCameraStream();
     cameraBlob = null;
     $('cameraModal').classList.remove('open');
+    $('webgl').after($('pointerWave'));
   }
 
   function captureCameraFrame() {
@@ -776,16 +815,276 @@
     return fd;
   }
 
+  const TOY_EMOJIS = ['🍄', '⚡', '💎', '🍌', '👀', '🍕', '😄', '🚀', '🌙', '⭐', '🛸', '🎮', '🧊', '🌈', '👾', '🪐', '✨', '🔥', '💫', '🦄'];
+
+  function randomToyPoint() {
+    return {
+      left: 3 + Math.random() * 94,
+      top: 4 + Math.random() * 90,
+    };
+  }
+
+  function readToyPoint(el) {
+    const left = parseFloat(el.style.left);
+    const top = parseFloat(el.style.top);
+    return {
+      left: Number.isFinite(left) ? left : 50,
+      top: Number.isFinite(top) ? top : 50,
+    };
+  }
+
+  function writeToyPoint(el, left, top) {
+    el.style.left = `${left}%`;
+    el.style.top = `${top}%`;
+  }
+
+  function stopToyMotion(el) {
+    gsap.killTweensOf(el);
+    el.dataset.toyBusy = '0';
+  }
+
+  function floatToy(el) {
+    if (!el?.isConnected) return;
+    stopToyMotion(el);
+    gsap.set(el, { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, opacity: 1 });
+
+    const pulse = () => {
+      if (!el.isConnected || el.dataset.toyBusy === '1') return;
+      gsap.to(el, {
+        scale: 1.06 + Math.random() * 0.08,
+        duration: 1.6 + Math.random() * 1.4,
+        yoyo: true,
+        repeat: 1,
+        ease: 'sine.inOut',
+        overwrite: false,
+        onComplete: pulse,
+      });
+    };
+
+    const wander = () => {
+      if (!el.isConnected || el.dataset.toyBusy === '1') return;
+      const next = randomToyPoint();
+      const rot = (Math.random() * 2 - 1) * 22;
+      gsap.to(el, {
+        left: `${next.left}%`,
+        top: `${next.top}%`,
+        rotation: rot,
+        duration: 5.5 + Math.random() * 7.5,
+        ease: 'sine.inOut',
+        overwrite: 'auto',
+        onComplete: () => {
+          writeToyPoint(el, next.left, next.top);
+          wander();
+        },
+      });
+    };
+
+    pulse();
+    wander();
+  }
+
+  function resumeToyFloat(el) {
+    el.dataset.toyBusy = '0';
+    // bake transform offset into left/top so they keep drifting from new spot
+    const parent = el.parentElement;
+    if (parent) {
+      const pr = parent.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      if (pr.width > 0 && pr.height > 0) {
+        const left = ((er.left + er.width / 2 - pr.left) / pr.width) * 100;
+        const top = ((er.top + er.height / 2 - pr.top) / pr.height) * 100;
+        const clampedLeft = Math.min(97, Math.max(3, left));
+        const clampedTop = Math.min(96, Math.max(4, top));
+        writeToyPoint(el, clampedLeft, clampedTop);
+      }
+    }
+    gsap.set(el, { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, opacity: 1 });
+    floatToy(el);
+  }
+
+  function pokeToy(el) {
+    const scope = el.closest('#stage-loading, #stage-home');
+    if (!scope) return;
+    if (scope.id === 'stage-loading' && !scope.classList.contains('active')) return;
+
+    const cur = readToyPoint(el);
+    const modes = ['bounce', 'relocate', 'spin', 'squash', 'vanish', 'wobble', 'morph'];
+    const mode = modes[Math.floor(Math.random() * modes.length)];
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    stopToyMotion(el);
+    el.dataset.toyBusy = '1';
+    gsap.set(el, { left: `${cur.left}%`, top: `${cur.top}%`, x: 0, y: 0 });
+
+    const tl = gsap.timeline({ onComplete: () => resumeToyFloat(el) });
+
+    if (mode === 'bounce') {
+      tl.to(el, {
+        x: dir * (36 + Math.random() * 48),
+        y: -(24 + Math.random() * 40),
+        scale: 1.45,
+        rotation: dir * (140 + Math.random() * 180),
+        duration: 0.32,
+        ease: 'power3.out',
+      }).to(el, {
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0,
+        duration: 0.7,
+        ease: 'elastic.out(1, 0.45)',
+      });
+      return;
+    }
+
+    if (mode === 'relocate') {
+      const next = randomToyPoint();
+      tl.to(el, {
+        left: `${next.left}%`,
+        top: `${next.top}%`,
+        scale: 1.5,
+        rotation: dir * (160 + Math.random() * 200),
+        duration: 0.55,
+        ease: 'power3.out',
+      }).to(el, {
+        scale: 1,
+        rotation: (Math.random() * 2 - 1) * 12,
+        duration: 0.3,
+        ease: 'back.out(2)',
+        onComplete: () => writeToyPoint(el, next.left, next.top),
+      });
+      return;
+    }
+
+    if (mode === 'spin') {
+      tl.to(el, {
+        scale: 1.35,
+        rotation: dir * (360 + Math.random() * 360),
+        duration: 0.55,
+        ease: 'power2.inOut',
+      }).to(el, {
+        scale: 1,
+        rotation: 0,
+        duration: 0.3,
+        ease: 'back.out(1.8)',
+      });
+      return;
+    }
+
+    if (mode === 'squash') {
+      tl.to(el, {
+        scaleX: 1.35,
+        scaleY: 0.65,
+        y: 12,
+        duration: 0.14,
+        ease: 'power2.in',
+      }).to(el, {
+        scaleX: 0.75,
+        scaleY: 1.35,
+        y: -40,
+        duration: 0.2,
+        ease: 'power2.out',
+      }).to(el, {
+        scaleX: 1,
+        scaleY: 1,
+        y: 0,
+        duration: 0.5,
+        ease: 'elastic.out(1, 0.4)',
+      });
+      return;
+    }
+
+    if (mode === 'vanish') {
+      const next = randomToyPoint();
+      tl.to(el, {
+        scale: 0,
+        rotation: dir * 140,
+        opacity: 0,
+        duration: 0.2,
+        ease: 'power2.in',
+      }).set(el, {
+        left: `${next.left}%`,
+        top: `${next.top}%`,
+        rotation: 0,
+        x: 0,
+        y: 0,
+      }).to(el, {
+        scale: 1.3,
+        opacity: 1,
+        duration: 0.28,
+        ease: 'back.out(2.5)',
+        onComplete: () => writeToyPoint(el, next.left, next.top),
+      }).to(el, {
+        scale: 1,
+        duration: 0.18,
+      });
+      return;
+    }
+
+    if (mode === 'wobble') {
+      tl.to(el, { rotation: 16, x: 10, duration: 0.08 })
+        .to(el, { rotation: -16, x: -10, duration: 0.1, repeat: 4, yoyo: true })
+        .to(el, { rotation: 0, x: 0, duration: 0.16, ease: 'power2.out' });
+      return;
+    }
+
+    if (!el.classList.contains('spark')) {
+      const nextEmoji = TOY_EMOJIS[Math.floor(Math.random() * TOY_EMOJIS.length)];
+      tl.to(el, {
+        scale: 0.12,
+        rotation: dir * 100,
+        duration: 0.15,
+        ease: 'power2.in',
+        onComplete: () => { el.textContent = nextEmoji; },
+      }).to(el, {
+        scale: 1.4,
+        rotation: 0,
+        duration: 0.3,
+        ease: 'back.out(2.6)',
+      }).to(el, { scale: 1, duration: 0.16 });
+      return;
+    }
+
+    const next = randomToyPoint();
+    tl.to(el, {
+      left: `${next.left}%`,
+      top: `${next.top}%`,
+      scale: 1.55,
+      duration: 0.4,
+      ease: 'power3.out',
+      onComplete: () => writeToyPoint(el, next.left, next.top),
+    }).to(el, { scale: 1, duration: 0.22, ease: 'back.out(2)' });
+  }
+
+  function startHomeToys() {
+    qsa('#stage-home .sticker, #stage-home .spark').forEach((el) => floatToy(el));
+  }
+
+  function setupInteractiveToys() {
+    qsa('#stage-loading .sticker, #stage-loading .spark, #stage-home .sticker, #stage-home .spark').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pokeToy(el);
+      });
+      el.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover'));
+      el.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover'));
+    });
+  }
+
   function showLoading(style) {
     const overlay = $('stage-loading');
     $('genOverlayStyle').textContent = style ? `${style.emoji || ''} ${style.name || ''}`.trim() : '';
     gsap.killTweensOf(overlay);
     gsap.set(overlay, { opacity: 1 });
     overlay.classList.add('active');
+    overlay.append($('pointerWave'));
     gsap.fromTo('.astronaut', { y: 40, opacity: 0, scale: 0.92 }, { y: 0, opacity: 1, scale: 1, duration: 1, ease: 'power3.out' });
     gsap.to('.astronaut', { y: '-=14', duration: 2.8, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-    qsa('.sticker').forEach((el, i) => {
-      gsap.to(el, { y: -18, x: 8, scale: 1.08, duration: 2 + (i % 4) * 0.3, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: i * 0.08 });
+    qsa('#stage-loading .sticker, #stage-loading .spark').forEach((el) => {
+      const pnt = randomToyPoint();
+      writeToyPoint(el, pnt.left, pnt.top);
+      gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0 });
+      floatToy(el);
     });
     const obj = { p: 0 };
     clearInterval(loadTimer);
@@ -802,7 +1101,8 @@
 
   function hideLoading() {
     gsap.killTweensOf('.astronaut');
-    gsap.killTweensOf('.sticker');
+    gsap.killTweensOf('#stage-loading .sticker');
+    gsap.killTweensOf('#stage-loading .spark');
     $('loadCount').textContent = '99';
     qs('#genProgressBar').style.width = '100%';
     const overlay = $('stage-loading');
@@ -813,6 +1113,7 @@
         ease: 'power2.inOut',
         onComplete: () => {
           overlay.classList.remove('active');
+          $('webgl').after($('pointerWave'));
           gsap.set(overlay, { opacity: 1 });
           resolve();
         },
@@ -899,6 +1200,7 @@
     setupCamera();
     setupResultActions();
     setupWheelNav();
+    setupInteractiveToys();
 
     $('langZh').addEventListener('click', () => {
       localStorage.setItem('aigc_experience_lang', 'zh'); applyLang();
@@ -908,7 +1210,9 @@
     });
     $('startBtn').addEventListener('click', () => goTo('capture'));
     $('brandHome').addEventListener('click', (e) => { e.preventDefault(); goTo('home'); });
-    qsa('[data-back]').forEach((btn) => btn.addEventListener('click', () => goTo(btn.dataset.back)));
+    qsa('[data-back]').forEach((btn) => {
+      btn.addEventListener('click', () => goTo(btn.dataset.back, { fromBackButton: true }));
+    });
 
     // Mark early so leaving to /pickup mid-session still skips on return
     qsa('a[href="/pickup"], a[href="/pickup.html"]').forEach((a) => {
@@ -939,6 +1243,8 @@
 
     markPreloaderSeen();
     await revealApp({ skipPreloader });
+    setupHeroBrandFlip();
+    startHomeToys();
   }
 
   window.addEventListener('DOMContentLoaded', init);
